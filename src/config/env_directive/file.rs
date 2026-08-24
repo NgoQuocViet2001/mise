@@ -43,10 +43,20 @@ impl EnvResults {
             // not carry the key from inside it, so label by the file itself.
             let origin = display_path(&p);
             let parse_template = |s: String| ctx.parse_template(&origin, &s);
-            let ext = p
+            // `.yml` is as common a spelling as `.yaml`, and an extension is
+            // not case-sensitive on every filesystem. Normalise both here so
+            // the dispatch below and the `expand` check agree on one value --
+            // otherwise a `.yml` file fell through to the dotenv loader and
+            // failed with "failed to parse dotenv file".
+            let ext = match p
                 .extension()
-                .map(|e| e.to_string_lossy().to_string())
-                .unwrap_or_default();
+                .map(|e| e.to_string_lossy().to_lowercase())
+                .unwrap_or_default()
+                .as_str()
+            {
+                "yml" => "yaml".to_string(),
+                other => other.to_string(),
+            };
             let mut loaded = match ext.as_str() {
                 "json" => Self::json(config, exec_env, &p, parse_template).await?,
                 "yaml" => Self::yaml(config, exec_env, &p, parse_template).await?,
